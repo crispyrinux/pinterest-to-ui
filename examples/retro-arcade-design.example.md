@@ -1,6 +1,6 @@
 # Example Only — Specificity Calibration Anchor
 
-> Do **not** copy this retro arcade theme into user projects unless their references actually depict it. Read this file only to see the level of concrete detail expected in `DESIGN.md`.
+> Do **not** copy this retro arcade theme or its motifs into user projects unless their references actually depict it. Read this file only to see the level of concrete precision expected in `DESIGN.md`.
 
 ---
 
@@ -44,11 +44,12 @@
 
 ---
 
-## 3. Typography System
+## 3. Typography & Compositional Type System
 
 - **Display / Headings (`--font-display`):** `"Press Start 2P"`, monospace
 - **Body & UI Controls (`--font-body`):** `"IBM Plex Mono"`, ui-monospace, monospace
 - **Monospace / Micro-Labels (`--font-mono`):** `"IBM Plex Mono"`, ui-monospace, monospace
+- **Special Typographic Mechanics Observed:** All-caps pixel display headers anchored inside framed windows, paired with horizontal HUD stat readouts (`LEVEL 5`, `SCORE: 6357`) aligned to outer edges.
 
 | Tier | Size | Weight | Line Height | Tracking | Transform & Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -62,23 +63,28 @@
 
 ---
 
-## 4. Surface, Texture & Signature Assets Strategy
+## 4. Signature Visual Motif Inventory & Asset Realization
 
-### A. Code-Native Surfaces & Effects (CSS / Inline SVG)
-- **Canvas Backdrop:** Subtle repeating `01001` monospace watermark pattern rendered via low-opacity (`0.045`) SVG pattern tile over `--surface-canvas`, keeping zero image network cost.
-- **Window Framing:** `2px solid var(--border-default)`, `border-radius: 10px`, `box-shadow: 6px 6px 0 var(--border-default)`.
-- **Pixel Progress & Pixel Staircase Trim:** Pure CSS repeating linear-gradient segments (`8px` block + `2px` gap) and inline crisp-edges SVG pixel hearts/arrows (`shape-rendering="crispEdges"`).
+### A. Planned Motif Components (`src/components/motifs/`)
 
-### B. External / Generated Media Strategy
-- **Media Type:** Real warm-lit workshop photography inside `8px` rounded frames paired with occasional 16-bit pixel-art console/arcade sprites in outer margins.
-- **Locked Art-Direction Prompt (when user authorizes sprite generation):**
+| Motif Component | Category | Observed Visual Element | Realization Path | Placement & Mobile Behavior |
+| :--- | :--- | :--- | :--- | :--- |
+| `BinaryWatermarkCanvas` | Canvas & Spatial Field | Faint repeating `01001` monospace matrix over cream cardstock | Inline SVG `<pattern>` (`0.045` opacity) | Full page background `z-0`, `aria-hidden="true"` |
+| `PixelStaircaseTrim` | Structural & Editorial Chrome | Stepped yellow/cream 8-bit pixel staircase edge along card footers | Procedural SVG (`shape-rendering="crispEdges"`) | Footer band of featured windows; clips cleanly on mobile |
+| `PixelHeartCluster` | Procedural / Geometric Vector | Crisp 3-heart arcade life indicator (filled crimson / muted empty) | Procedural grid-aligned SVG using `var(--accent-primary)` | Top HUD bar & featured callouts |
+| `MarginArcadeSprite` | Focal Object / Treated Media | 16-bit pixel-art console/arcade sprites floating in outer margins | Approved generated sprites (`image-rendering: pixelated`) + transparent PNG *(never naive bezier SVG)* | Outer margins `>= 1024px`; compact inline badge on mobile |
+
+### B. Focal Object Direction & Locked Art-Direction Prompt
+- **Subject Mode (Confirmed at Gate 1):** Domain-Translated — workshop console hardware sprites (cartridge, controller, soldering iron, coin) in the exact 16-bit arcade pixel style of the reference.
+- **Media Treatment Pipeline:** Workshop photography uses warm contrast framing inside `8px` rounded borders (`2px solid var(--border-default)`); sprites render with `image-rendering: pixelated` and zero anti-aliased blur.
+- **Locked Art-Direction Prompt (used only if generating external sprites with user approval):**
   > `16-bit SNES era pixel art sprite of <subject>, crisp 1px dark espresso outline (#231C18), limited warm palette (gold #FCD757, crimson #D62828, steel gray, teal #1B7FB3), isolated on flat solid background, no anti-aliased blur, no neon cyberpunk glow.`
 
 ---
 
-## 5. Observed Reference Components
+## 5. Observed Reference UI Components
 
-1. **`ArcadeHudBar`:** Full-width slim top bar (`2px` border, `8px` radius, `4px 4px 0` shadow) displaying 3 pixel hearts on left, section title (`ABOUT US`), `LEVEL` counter, and `SCORE` readout on right.
+1. **`ArcadeHudBar`:** Full-width slim top bar (`2px` border, `8px` radius, `4px 4px 0` shadow) displaying `PixelHeartCluster` on left, section title (`ABOUT US`), `LEVEL` counter, and `SCORE` readout on right.
 2. **`RetroWindow`:** Main framed section card (`--surface-card` or `--surface-elevated`) with `10px` radius and `6px 6px 0` hard offset shadow.
 3. **`SegmentedTimeline`:** Horizontal bordered track filled with discrete `8px` rectangular blue pixel blocks (`--accent-secondary`), circular `<` / `>` step buttons, and clickable year markers (`2014`–`2025`).
 4. **`CharacterSelectGrid`:** 5-column portrait roster cards on warm gold fill; active card gains `3px` crimson border, bottom crimson nameplate banner, and overhead `▼` selector arrow.
@@ -111,6 +117,8 @@
 
 - No raw hex, `rgb()`, `hsl()`, or `oklch()` literals outside `design-tokens.css`.
 - No default Tailwind palette classes (`bg-slate-*`, `text-gray-*`, `bg-indigo-*`, `border-gray-*`).
+- No color-only shell pages (every main page must compose `src/components/motifs/` elements alongside `src/components/ui/`).
+- No naive hand-drawn bezier SVG paths for 16-bit sprites or hardware props.
 - No soft shadow or blur shadow utilities (`shadow-sm`, `shadow-md`, `shadow-lg`, `shadow-xl`, `shadow-2xl`).
 - No glassmorphism or backdrop-blur utilities.
 - No gradient backgrounds or neon cyberpunk glow effects.

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-Phase 4 token-drift & WCAG contrast auditor for pinterest-to-ui (pure Python 3 stdlib).
+Phase 4 token-drift, WCAG contrast & motif-adoption auditor for pinterest-to-ui
+(pure Python 3 standard library).
 
 Checks:
 1. WCAG 2.x contrast ratios across semantic color pairs in design-tokens.css.
 2. Raw hardcoded hex/rgb/hsl/oklch color literals leaked into UI source files.
 3. Unthemed default Tailwind palette classes (slate/gray/indigo/blue/purple/etc.).
 4. Banned visual utility patterns inferred from DESIGN.md or passed via --ban.
+5. Anti-"Color-Only Shell" check: verifies planned motif components in DESIGN.md
+   Section 4 are implemented and referenced in application source files.
 """
 
 from __future__ import annotations
@@ -48,6 +51,9 @@ UNTHEMED_TW_RE = re.compile(
     r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-"
     r"(?:50|[1-9]00|950)(?:/[0-9]{1,3})?\b"
 )
+
+MOTIF_TABLE_ROW_RE = re.compile(r"^\|\s*`<?([A-Z][A-Za-z0-9_-]{2,})>?`\s*\|")
+TEMPLATE_PLACEHOLDER_MOTIFS = {"BackdropMotif", "ChromeMotif", "GraphicMotif", "FocalObjectMotif", "ComponentName"}
 
 SEMANTIC_CONTRAST_CHECKS: Sequence[Tuple[str, str, float, str]] = (
     ("--ink-primary", "--surface-canvas", 4.5, "Primary text on canvas"),
@@ -180,6 +186,104 @@ def extract_banned_rules(design_md: Optional[Path], extra_bans: Sequence[str]) -
     return rules
 
 
+def extract_declared_motifs(design_md: Optional[Path]) -> List[str]:
+    """Read planned motif component names from DESIGN.md Section 4 table."""
+    if not design_md or not design_md.is_file():
+        return []
+    text = design_md.read_text(encoding="utf-8", errors="replace")
+    in_section_4 = False
+    motifs: List[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if re.match(r"^##\s+4\.", stripped):
+            in_section_4 = True
+            continue
+        if in_section_4 and re.match(r"^##\s+5\.", stripped):
+            break
+        if not in_section_4:
+            continue
+        m = MOTIF_TABLE_ROW_RE.match(stripped)
+        if m:
+            name = m.group(1)
+            if name not in TEMPLATE_PLACEHOLDER_MOTIFS and name not in motifs:
+                motifs.append(name)
+    return motifs
+
+
+def audit_motif_adoption(
+    declared_motifs: Sequence[str],
+    files: Sequence[Path],
+    project_dir: Path,
+) -> Dict[str, Any]:
+    """Verify planned motifs from DESIGN.md are implemented and referenced in app code."""
+    file_contents: Dict[Path, str] = {}
+    motif_dir_files: List[Path] = []
+    for fpath in files:
+        try:
+            file_contents[fpath] = fpath.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "motifs" in [part.lower() for part in fpath.parts]:
+            motif_dir_files.append(fpath)
+
+    issues: List[Dict[str, str]] = []
+    checked: List[Dict[str, Any]] = []
+
+    for motif in declared_motifs:
+        name_re = re.compile(rf"\b{re.escape(motif)}\b")
+        matching_files = [p for p, content in file_contents.items() if name_re.search(content)]
+        defined_in = [
+            p for p in matching_files
+            if p.stem.lower() == motif.lower() or "motifs" in [part.lower() for part in p.parts]
+        ]
+        used_outside_motif_dir = [
+            p for p in matching_files
+            if "motifs" not in [part.lower() for part in p.parts]
+            and p.stem.lower() != motif.lower()
+        ]
+        # Allow single-file static HTML sites where the motif id/class/comment is rendered directly in HTML.
+        used_in_html = [p for p in matching_files if p.suffix.lower() in {".html", ".astro"}]
+
+        implemented = len(matching_files) > 0
+        used = len(used_outside_motif_dir) > 0 or len(used_in_html) > 0
+
+        checked.append(
+            {
+                "motif": motif,
+                "implemented": implemented,
+                "used": used,
+                "files": [
+                    p.relative_to(project_dir).as_posix() if p.is_relative_to(project_dir) else p.as_posix()
+                    for p in matching_files[:5]
+                ],
+            }
+        )
+
+        if not implemented:
+            issues.append(
+                {
+                    "motif": motif,
+                    "kind": "missing-motif",
+                    "message": f"Planned motif `{motif}` from DESIGN.md Section 4 was not found in source files (Color-Only Shell risk).",
+                }
+            )
+        elif not used and defined_in:
+            issues.append(
+                {
+                    "motif": motif,
+                    "kind": "unused-motif",
+                    "message": f"Motif `{motif}` is defined in motifs/ but never imported or rendered in any page/layout file.",
+                }
+            )
+
+    return {
+        "declared_count": len(declared_motifs),
+        "motif_dir_files": len(motif_dir_files),
+        "checked": checked,
+        "issues": issues,
+    }
+
+
 def find_token_file(project_dir: Path, explicit_token_file: Optional[str]) -> Optional[Path]:
     if explicit_token_file:
         p = Path(explicit_token_file)
@@ -309,11 +413,16 @@ def scan_file(
 
 
 def render_markdown(report: Dict[str, Any]) -> str:
-    lines = ["## `pinterest-to-ui` Token & Contrast Audit", ""]
+    motifs = report["motifs"]
+    lines = ["## `pinterest-to-ui` Token, Contrast & Motif Audit", ""]
     lines.append(f"- **Token file:** `{report['token_file'] or 'not found'}`")
     lines.append(f"- **Scanned source files:** `{report['scanned_files']}`")
     lines.append(f"- **Contrast failures:** `{report['contrast_failures']}`")
     lines.append(f"- **Code drift findings:** `{len(report['findings'])}`")
+    lines.append(
+        f"- **Declared motifs checked:** `{motifs['declared_count']}` "
+        f"(issues: `{len(motifs['issues'])}`)"
+    )
 
     if report["contrasts"]:
         lines.extend(["", "### Semantic Token Contrast (WCAG 2.x)"])
@@ -323,6 +432,11 @@ def render_markdown(report: Dict[str, Any]) -> str:
                 f"- **{verdict}** `{c['ratio']}:1` (min `{c['required']}:1`) — {c['label']}: `{c['foreground']}` on `{c['background']}`"
             )
 
+    if motifs["issues"]:
+        lines.extend(["", "### Motif Adoption Issues (Anti-Color-Only-Shell)"])
+        for item in motifs["issues"]:
+            lines.append(f"- [{item['kind']}] `{item['motif']}` — {item['message']}")
+
     if report["findings"]:
         lines.extend(["", "### Code Drift & Banned Pattern Findings"])
         for item in report["findings"][:60]:
@@ -330,19 +444,20 @@ def render_markdown(report: Dict[str, Any]) -> str:
         extra = len(report["findings"]) - 60
         if extra > 0:
             lines.append(f"- ...and {extra} additional finding(s).")
-    elif report["token_file"] and report["contrast_failures"] == 0:
-        lines.extend(["", "All semantic token contrasts pass and zero token-drift leaks were found."])
+    elif report["token_file"] and report["contrast_failures"] == 0 and not motifs["issues"]:
+        lines.extend(["", "All semantic token contrasts pass, planned motifs are active, and zero token-drift leaks were found."])
 
     return "\n".join(lines)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit token drift, banned patterns, and WCAG token contrast.")
+    parser = argparse.ArgumentParser(description="Audit token drift, banned patterns, WCAG token contrast, and motif adoption.")
     parser.add_argument("--project-dir", default=".", help="Project root directory (default: current directory)")
     parser.add_argument("--tokens", default=None, help="Explicit path to design-tokens.css")
     parser.add_argument("--src", nargs="*", default=None, help="Optional source directories or files to scan")
     parser.add_argument("--ban", action="append", default=[], help="Additional regex pattern(s) to flag in source code")
-    parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any contrast or drift finding occurs")
+    parser.add_argument("--skip-motif-check", action="store_true", help="Skip DESIGN.md Section 4 motif adoption checks")
+    parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any contrast, drift, or motif issue occurs")
     parser.add_argument("--json", action="store_true", help="Output JSON instead of Markdown")
     args = parser.parse_args()
 
@@ -365,6 +480,12 @@ def main() -> int:
     for fpath in files:
         findings.extend(scan_file(fpath, project_dir, banned_rules))
 
+    if args.skip_motif_check:
+        motif_report: Dict[str, Any] = {"declared_count": 0, "motif_dir_files": 0, "checked": [], "issues": []}
+    else:
+        declared = extract_declared_motifs(design_md if design_md.is_file() else None)
+        motif_report = audit_motif_adoption(declared, files, project_dir)
+
     report: Dict[str, Any] = {
         "project_dir": project_dir.as_posix(),
         "token_file": token_file.relative_to(project_dir).as_posix() if token_file and token_file.is_relative_to(project_dir) else (token_file.as_posix() if token_file else None),
@@ -373,6 +494,7 @@ def main() -> int:
         "contrasts": contrasts,
         "contrast_failures": contrast_failures,
         "findings": findings,
+        "motifs": motif_report,
     }
 
     if args.json:
@@ -380,7 +502,12 @@ def main() -> int:
     else:
         print(render_markdown(report))
 
-    if args.strict and (contrast_failures > 0 or len(findings) > 0 or token_file is None):
+    if args.strict and (
+        contrast_failures > 0
+        or len(findings) > 0
+        or len(motif_report["issues"]) > 0
+        or token_file is None
+    ):
         return 1
     return 0
 

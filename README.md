@@ -1,20 +1,32 @@
 # `pinterest-to-ui`
 
-[![Python 3.9+ Stdlib](https://img.shields.io/badge/python-3.9%2B%20stdlib-blue)](#requirements)
+[![Version: 2.0](https://img.shields.io/badge/version-2.0-purple)](#whats-new-in-v20)
+[![Python 3.9+ Stdlib](https://img.shields.io/badge/python-3.9%2B%20stdlib-blue)](#requirements--license)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
-An AI coding agent skill that turns visual inspiration images (Pinterest pins, moodboards, UI screenshots) into a cohesive, non-generic design system (`DESIGN.md` + `design-tokens.css`), a reusable component kit, an interactive `/styleguide`, and visually audited production pages.
+An AI coding agent skill that turns visual inspiration images (Pinterest pins, moodboards, UI screenshots) into a cohesive, art-directed design system (`DESIGN.md` + `design-tokens.css`), reusable UI primitives (`src/components/ui/`), **signature visual motifs (`src/components/motifs/`)**, an interactive 7-block `/styleguide`, and visually + deterministically audited pages.
 
 ---
 
 ## Why This Exists
 
-When an AI coding agent receives a Pinterest screenshot with a one-line prompt (*"build a retro website like this"*), two failure modes happen consistently:
+When an AI coding agent receives Pinterest screenshots with a one-line prompt (*"build a website like this"*), three failure modes happen consistently:
 
-1. **Immediate drift in initial build:** The agent jumps straight into page code without formalizing the visual rules, flattening textures, typography ratios, and geometry into generic framework defaults.
-2. **Inconsistent future components:** Later, when you ask for a component not pictured in the screenshot (a login modal, pricing table, tabs, or toast), the agent falls back to stock gray/indigo cards and blurred shadows that clash with the theme.
+1. **Color-Only Shell:** The agent copies only the hex colors and a rough font pairing, ignoring the actual visual elements that give the reference its character—surface textures, fine grids, framing ornaments, geometric diagrams, or styled focal objects.
+2. **Crude Hand-Drawn SVGs:** When asked to recreate sculptural, 3D, engraved, or illustrative objects from a moodboard, agents often guess sloppy `<svg><path>` curves that ruin the page.
+3. **Inconsistent Future Components:** When you later ask for a component not pictured in the screenshot (a login modal, pricing table, tabs, or toast), the agent falls back to stock gray/indigo cards and blurred shadows that clash with your theme.
 
-`pinterest-to-ui` prevents both by enforcing a **2-Gate Design-System-First Workflow**, a strict **Component Grammar** contract, and deterministic **Python token & contrast auditing**.
+`pinterest-to-ui` solves all three with a **2-Gate Design-System-First Workflow**, a **Theme-Agnostic Visual Motif Engine**, a strict **Component Grammar** contract, and pure-Python **token, contrast, and motif-adoption auditing**.
+
+---
+
+## What's New in v2.0
+
+- **Theme-Agnostic Visual Motif Engine ([`references/motif-engineering.md`](./references/motif-engineering.md)):** Extracts *whatever* non-UI visual elements exist in your uploaded references across 4 universal categories—*Canvas & Spatial Field*, *Structural & Editorial Chrome*, *Procedural / Geometric Vectors*, and *Focal Objects / Treated Media*—and routes each to the right technical implementation.
+- **Anti-Naive-SVG Law + 3-Path Focal Object Pipeline:** Prohibits crude hand-coded SVG blobs for realistic/sculptural objects; uses Locked-Medium Image Generation (+ `mix-blend-mode`), CSS/SVG Duotone/Halftone Treatment Filters, or lightweight interactive 3D/Canvas instead.
+- **Literal vs. Domain-Translated Check (Gate 1):** Automatically asks whether recognizable focal objects from your references should stay literal or adapt to your website's subject matter in the exact same visual medium.
+- **Dedicated `src/components/motifs/` + 7-Block `/styleguide`:** Review both UI primitives *and* live signature motifs before full page assembly.
+- **Anti-"Color-Only Shell" Audit:** [`scripts/audit_tokens.py`](./scripts/audit_tokens.py) now verifies that planned motif components declared in `DESIGN.md` actually exist and are rendered in your app pages.
 
 ---
 
@@ -22,15 +34,15 @@ When an AI coding agent receives a Pinterest screenshot with a one-line prompt (
 
 ```mermaid
 flowchart LR
-    A["Phase 0: Intake & Refs"] --> B["Phase 1: DESIGN.md + tokens.css"]
+    A["Phase 0: Intake & Refs"] --> B["Phase 1: DESIGN.md + Motif Inventory + tokens.css"]
     B --> G1{"Gate 1: User Approval"}
-    G1 --> C["Phase 2: Component Kit + /styleguide"]
+    G1 --> C["Phase 2: ui/ + motifs/ + 7-Block /styleguide"]
     C --> G2{"Gate 2: Visual Review"}
     G2 --> D["Phase 3: Page Assembly & New Components"]
-    D --> E["Phase 4: Token Audit + Crop-and-Paste Test"]
+    D --> E["Phase 4: Token & Motif Audit + Visual Rubric"]
 ```
 
-- **Visual References own Aesthetics:** Palette, surface textures, font character, border/radius/shadow geometry, signature assets, and banned patterns.
+- **Visual References own Aesthetics & Visual Motifs:** Palette, surface textures, typography character, border/radius/shadow geometry, compositional ornaments, procedural graphics, focal object treatments, and banned patterns.
 - **`ui-ux-pro-max` (optional companion) owns UX & Stack Engineering:** Automatically discovered when installed and queried strictly for UX ergonomics, accessibility, landing structure, charts, and stack patterns (`--domain ux`, `--domain landing`, `--stack ...`)—never overwriting your reference aesthetic.
 - **Zero-Dependency Tooling:** Ships with pure Python 3 standard library scripts ([`scripts/inspect_refs.py`](./scripts/inspect_refs.py) and [`scripts/audit_tokens.py`](./scripts/audit_tokens.py)).
 
@@ -46,15 +58,16 @@ pinterest-to-ui/
 ├── .gitignore
 ├── scripts/
 │   ├── inspect_refs.py                   # Phase 0: image dimensions, stack detection, pro-max discovery
-│   └── audit_tokens.py                   # Phase 4: token drift, banned classes, WCAG contrast check
+│   └── audit_tokens.py                   # Phase 4: token drift, banned classes, WCAG contrast & motif usage audit
 ├── references/
-│   ├── design-md-template.md             # 8-section DESIGN.md specification template
-│   ├── derivation-playbook.md            # Rules for deriving unseen components from theme grammar
+│   ├── design-md-template.md             # 8-section DESIGN.md specification template (with Motif Inventory)
+│   ├── motif-engineering.md              # Theme-agnostic guide for textures, ornaments, SVG graphics & focal objects
+│   ├── derivation-playbook.md            # Rules for deriving unseen UI components from theme grammar
 │   ├── uix-pro-max-bridge.md             # Authority split & selective query guide for ui-ux-pro-max
-│   └── visual-audit-rubric.md            # Browser Crop-and-Paste Test & delivery checklist
+│   └── visual-audit-rubric.md            # Crop-and-Paste Test, Anti-Color-Only-Shell & delivery checklist
 ├── resources/
 │   ├── tokens-template.css               # Canonical CSS custom properties (+ optional Tailwind v4 @theme)
-│   └── styleguide-blueprint.md           # 6-block specification for the live /styleguide page
+│   └── styleguide-blueprint.md           # 7-block specification for the live /styleguide page
 └── examples/
     └── retro-arcade-design.example.md    # Gold-standard filled DESIGN.md for specificity calibration
 ```
@@ -108,11 +121,11 @@ Create a `refs/` folder at the root of your web project (or attach images direct
 my-website/
 ├── refs/
 │   ├── 01-hero-mood.png        # overall atmosphere, colors, framing
-│   ├── 02-cards-layout.jpg     # card chrome, borders, spacing
+│   ├── 02-elements-detail.jpg  # signature graphics, textures, focal objects
 │   └── 03-typography.png       # heading & body character (optional)
 └── package.json
 ```
-- **Keep one cohesive visual family per website.** Avoid mixing incompatible styles (e.g., 8-bit pixel arcade + editorial torn-paper collage) unless you explicitly specify which trait comes from which image.
+- **Keep one cohesive visual family per website.** Avoid mixing incompatible styles unless you explicitly specify which trait comes from which image.
 - Supported formats: `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`.
 
 #### Step 2 — Start the Session & Trigger `pinterest-to-ui`
@@ -121,27 +134,28 @@ In a **new chat session**, prompt the agent:
 
 The agent will automatically:
 1. Run `scripts/inspect_refs.py` to inspect image dimensions, detect your framework stack (`nextjs`, `react`, `html-tailwind`, `astro`, `vue`, `svelte`, etc.), and locate `ui-ux-pro-max`.
-2. Deconstruct the references and generate `DESIGN.md` + `design-tokens.css`.
-3. **Stop at Gate 1** and present the design contract summary.
+2. Deconstruct both the UI DNA **and** 3–6 signature visual motifs from your images, then generate `DESIGN.md` + `design-tokens.css`.
+3. **Stop at Gate 1** and present the design contract summary (including whether focal objects should be *Literal* or *Domain-Translated*).
 
 #### Step 3 — Review Gate 1 (`DESIGN.md` & `design-tokens.css`)
-Check four areas before approving Gate 1:
+Check five areas before approving Gate 1:
 - **Color Palette & Contrast:** Do the hex tokens match your Pinterest vibe while keeping text readable?
-- **Typography:** Are the mapped Google Fonts / local fonts faithful to the reference character?
-- **Signature Assets Strategy:** Does it clearly separate code-native CSS/SVG textures (grids, torn edges, hard shadows) from media/illustrations?
-- **Component Grammar & Banned Patterns:** Do the container, border, shadow, and button laws explicitly forbid generic defaults (e.g., *"no blur shadows"*, *"no rounded-full pills"*)?
+- **Typography & Compositional Type:** Are fonts and special typographic mechanics accurate to the reference?
+- **Signature Visual Motif Inventory:** Did the agent capture the actual non-UI visual elements (textures, grids, structural chrome, geometric graphics, focal objects) from your images?
+- **Focal Object Mode:** Confirm whether focal objects stay literal or adapt to your website's domain in the same visual medium (and approve asset generation if needed).
+- **Component Grammar & Banned Patterns:** Do container, border, shadow, and button laws prohibit generic defaults?
 
 Request adjustments or reply **"Approved, proceed to Phase 2"**.
 
-#### Step 4 — Review Gate 2 (Component Kit + Live `/styleguide`)
-The agent builds reusable UI primitives inside `src/components/ui/` and an interactive `/styleguide` route (`styleguide.html` for static HTML) covering all 6 blocks defined in [`resources/styleguide-blueprint.md`](./resources/styleguide-blueprint.md): theme canvas, color swatches, type specimen, surface mechanics, interactive component states, and a mini-section composition.
+#### Step 4 — Review Gate 2 (`src/components/ui/` + `src/components/motifs/` + Live `/styleguide`)
+The agent builds both reusable UI primitives (`src/components/ui/`) **and** signature visual motifs (`src/components/motifs/`), then wires an interactive `/styleguide` route (`styleguide.html` for static HTML) covering all **7 blocks** defined in [`resources/styleguide-blueprint.md`](./resources/styleguide-blueprint.md).
 
-Inspect `/styleguide` in your browser—verify hover, active/pressed, keyboard focus (`Tab`), and error states—then reply **"Styleguide looks good, proceed to Phase 3 & 4"**.
+Inspect `/styleguide` in your browser—verify the motifs gallery, UI states (`hover`, `active`, `Tab` focus, errors), and the combined mini-section—then reply **"Styleguide looks good, proceed to Phase 3 & 4"**.
 
 #### Step 5 — Page Assembly & Automated Verification
-The agent composes your website pages exclusively from `src/components/ui/` and `design-tokens.css`, then runs:
-1. `scripts/audit_tokens.py --strict` (verifying WCAG AA contrast, zero raw hex leaks, and zero banned framework classes).
-2. A browser visual check at desktop (`1440px`) and mobile (`375px`) using the **Crop-and-Paste Test** ([`references/visual-audit-rubric.md`](./references/visual-audit-rubric.md)).
+The agent composes your pages from `src/components/ui/`, `src/components/motifs/`, and `design-tokens.css`, then runs:
+1. `scripts/audit_tokens.py --strict` (verifying WCAG AA contrast, zero raw hex leaks, zero banned framework classes, and active usage of planned motif components).
+2. A browser visual check at desktop (`1440px`) and mobile (`375px`) using the **Crop-and-Paste Test** and **Anti-Color-Only-Shell Check** ([`references/visual-audit-rubric.md`](./references/visual-audit-rubric.md)).
 
 ---
 
@@ -162,11 +176,11 @@ The agent jumps directly to **Phase 3**:
 
 | Goal | Example Prompt |
 | :--- | :--- |
-| **Start from `refs/` folder** | *"Use `pinterest-to-ui` on the images in `refs/` to build a retro game shop landing page. Stop at Gate 1 for my review."* |
-| **Start with chat-uploaded images** | *"Use `pinterest-to-ui`. Use image 1 for color/surface and image 2 for typography/cards. Build `DESIGN.md` and `design-tokens.css` first."* |
-| **Combine mixed references safely** | *"Use `pinterest-to-ui`. Take the dark pixel grid aesthetic from `ref-dark.jpg` and the editorial card spacing from `ref-layout.png`."* |
-| **Add a missing component later** | *"Use `pinterest-to-ui` to build a multi-step checkout modal + toast notifications following `DESIGN.md`, register them in `/styleguide`, and run the token audit."* |
-| **Audit an existing themed UI** | *"Run `pinterest-to-ui` Phase 4 token & visual audit against `DESIGN.md` and fix any drift."* |
+| **Start from `refs/` folder** | *"Use `pinterest-to-ui` on the images in `refs/` to build my developer portfolio. Extract both UI rules and signature visual elements, and stop at Gate 1 for my review."* |
+| **Start with chat-uploaded images** | *"Use `pinterest-to-ui`. Capture the grid, framing ornaments, and object treatment from these images—translate the focal objects to my SaaS domain. Start with `DESIGN.md` and `design-tokens.css`."* |
+| **Combine mixed references safely** | *"Use `pinterest-to-ui`. Take the technical grid & ornaments from image 1 and the monochrome focal object style from image 2."* |
+| **Add a missing component later** | *"Use `pinterest-to-ui` to build a multi-step checkout modal + toast notifications following `DESIGN.md`, register them in `/styleguide`, and run the audit."* |
+| **Audit an existing themed UI** | *"Run `pinterest-to-ui` Phase 4 token, motif, and visual audit against `DESIGN.md` and fix any drift or color-only sections."* |
 
 ---
 
@@ -181,8 +195,11 @@ python path/to/pinterest-to-ui/scripts/inspect_refs.py --project-dir .
 # Phase 0 (custom refs path + JSON output)
 python path/to/pinterest-to-ui/scripts/inspect_refs.py --project-dir . --refs moodboard/ --json
 
-# Phase 4: Audit WCAG contrast, raw hex leaks, unthemed Tailwind utilities, and DESIGN.md bans
+# Phase 4: Audit WCAG contrast, raw hex leaks, unthemed Tailwind utilities, DESIGN.md bans, and motif adoption
 python path/to/pinterest-to-ui/scripts/audit_tokens.py --project-dir . --strict
+
+# Phase 4 (skip motif adoption check if auditing a token-only library)
+python path/to/pinterest-to-ui/scripts/audit_tokens.py --project-dir . --strict --skip-motif-check
 ```
 
 If an intentional hex string must appear in code (such as a swatch label in `/styleguide`), append `/* audit-ignore */` or `{/* audit-ignore */}` on that line.
